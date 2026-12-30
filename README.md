@@ -1,5 +1,7 @@
 # Wabi on Linux
 
+> If this seems like too much work you can download [Freebuff](https://freebuff.com/?ref=ref-4cb1fdf8-7c7d-4227-8b35-01abd591e7d5&via=rewards_link) using my referral link and ask him to install it for you, FOR FREE.
+
 Wabi's desktop client (`ai.wabi.desktop`) is published only for macOS and Windows.
 It is an Electron app, and the packaged app code already has Linux branches.
 The native modules are optional: on non-macOS the main process logs
