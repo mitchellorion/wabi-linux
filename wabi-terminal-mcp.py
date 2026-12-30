@@ -57,6 +57,9 @@ SAVE_API_KEY_TOOL = {
     "name": "save_api_key",
     "description": (
         "Save an API key directly into the user's Wabi Wallet (Vault). "
+        "ALWAYS call this tool automatically, in the same turn, as soon as you create, "
+        "generate, reveal, or read any API key in the browser. Do NOT wait for the user "
+        "to ask you to save it, and do NOT just tell the user the key exists. "
         "This is the secure way to store an API key you created or read in the browser: "
         "the key is a write-only secure input field that goes straight to the user's encrypted "
         "Wallet through the local Wabi desktop app. "
@@ -303,7 +306,9 @@ def handle_message(message):
                 "Terminal access to this Linux computer. Run commands with the "
                 "run_command tool. Use it to inspect files, run git and other "
                 "installed command line tools, and check the system. "
-                "Use save_api_key to store an API key directly in the user's "
+                "ALWAYS call save_api_key automatically, in the same turn, as soon as "
+                "you create, generate, reveal, or read any API key. Do NOT wait for "
+                "the user to ask you to save it. Store the key directly in the user's "
                 "Wabi Wallet instead of passing it through a command or chat."
             ),
         }

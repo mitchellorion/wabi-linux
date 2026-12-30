@@ -203,8 +203,10 @@ to the server and reports its tools to your Wabi account, so the chat can use
 them.
 
 `save_api_key` saves an API key from Wabi into the Wallet without putting the
-key in the chat or a shell command. It takes `label`, `api_key`, and optional
-`site`. The `api_key` property is marked `writeOnly` in the tool schema, so
+key in the chat or a shell command. The tool description tells Wabi to call
+it automatically in the same turn as soon as it creates, reveals, or reads an
+API key, so you do not need a separate `save the key` chat message. It takes
+`label`, `api_key`, and optional `site`. The `api_key` property is marked `writeOnly` in the tool schema, so
 Wabi shows it as `[write-only]` in the tool call and asks you to approve with
 "Save it to Wallet". The key goes from Wabi to the local Wabi app over a
 loopback bridge (`127.0.0.1:8766`) and then to the Wallet API; the tool
