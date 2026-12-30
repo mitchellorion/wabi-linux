@@ -1,0 +1,130 @@
+# Wabi on Linux
+
+Wabi's desktop client (`ai.wabi.desktop`) is published only for macOS and Windows.
+It is an Electron app, and the packaged app code already has Linux branches.
+The native modules are optional: on non-macOS the main process logs
+`Native integrations are off` and keeps going.
+
+So the macOS build can run on Linux with the Linux Electron runtime of the same
+version, and the `ai.wabi.app://` link scheme can be registered with a desktop entry.
+
+Tested with Wabi 0.1.52, Electron 45.8.2, Linux Mint 22.3 (Ubuntu 24.04 base),
+x86_64, X11 / XFCE. It has not been tested on Wayland or other distros.
+
+## Why it works
+
+- `Wabi.app/Contents/Resources/app.asar` holds the whole app: main process,
+  preload, renderer.
+- `Wabi.app/Contents/Resources/native/` holds `wabi_native.node` and
+  `wabi_notifications.node`. These are macOS-only and are loaded only when
+  `process.platform === "darwin"`. Everywhere else the app treats them as
+  unavailable.
+- On Linux and Windows the app handles `ai.wabi.app://` links from the command
+  line (`second-instance`), so a URL passed by `xdg-open` reaches the running
+  window. This is what the "Open Wabi" button after Google sign-in needs.
+- The app calls `app.setAsDefaultProtocolClient("ai.wabi.app")` itself, but on
+  Linux that does not help unless a `.desktop` file with the scheme handler
+  exists. Registering one by hand fixes the sign-in callback.
+
+## Install
+
+1. Download the macOS build (either arch works; only `app.asar` is used):
+
+   ```
+   https://desktop-updates.wabi.ai/download/Wabi-mac-arm64.dmg
+   ```
+
+   You can also get the version from `https://desktop-updates.wabi.ai/latest-mac.yml`.
+
+2. Extract `app.asar` from the DMG (needs `7z`, package `p7zip-full`):
+
+   ```
+   7z e Wabi-mac-arm64.dmg "Wabi/Wabi.app/Contents/Resources/app.asar" -o. -y
+   ```
+
+3. Find the Electron version the app was built with. Read
+   `Wabi.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/Info.plist`
+   (`CFBundleVersion`) or `7z x` the DMG, or run it once and read the
+   `[main] Started { electron: '...' }` line. For 0.1.52 it is `45.8.2`.
+
+4. Download the matching Linux x64 Electron and unpack it to
+   `~/.local/opt/wabi`:
+
+   ```
+   curl -L -o electron.zip https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip
+   mkdir -p ~/.local/opt/wabi
+   unzip -q electron.zip -d ~/.local/opt/wabi
+   ```
+
+5. Put the app in place:
+
+   ```
+   cp app.asar ~/.local/opt/wabi/resources/app.asar
+   ```
+
+6. Install the launcher (`wabi` in this repo) to `~/.local/bin/wabi` and make it
+   executable:
+
+   ```
+   install -m755 wabi ~/.local/bin/wabi
+   ```
+
+   `--no-sandbox` is needed because the unpacked `chrome-sandbox` is not setuid
+   root. If you prefer, keep the sandbox by running
+   `sudo chown root:root ~/.local/opt/wabi/chrome-sandbox && sudo chmod 4755 ~/.local/opt/wabi/chrome-sandbox`
+   and drop the flag.
+
+7. Install the desktop entry (`wabi.desktop` in this repo) to
+   `~/.local/share/applications/wabi.desktop`. It must declare:
+
+   ```
+   Exec=wabi %u
+   MimeType=x-scheme-handler/ai.wabi.app;
+   ```
+
+   Adjust `Exec` if `wabi` is not in `PATH` (use the full path). Put an icon at
+   `~/.local/share/icons/wabi.icns` (extract from the DMG) or change `Icon=`.
+
+8. Register the scheme handler and refresh the desktop database:
+
+   ```
+   update-desktop-database ~/.local/share/applications
+   xdg-mime default wabi.desktop x-scheme-handler/ai.wabi.app
+   ```
+
+   Check it with:
+
+   ```
+   xdg-mime query default x-scheme-handler/ai.wabi.app
+   ```
+
+9. Start Wabi with `wabi` (or from the app menu) and sign in. After Google
+   sign-in in the browser, click "Open Wabi". The browser hands
+   `ai.wabi.app://google-connected?...` to `xdg-open`, which starts or signals
+   the app. Allow the prompt in Firefox if it asks what to open the link with.
+
+   Test with a fake callback to see that the link arrives:
+
+   ```
+   xdg-open 'ai.wabi.app://google-connected?code=test&state=test'
+   ```
+
+   The log (`~/.local/opt/wabi/wabi.log` if started from a terminal) shows
+   `Dropped a link Wabi does not open` only for unknown hosts; a valid host is
+   passed to the renderer.
+
+## Notes and limits
+
+- The DMG architecture does not matter; only `app.asar` is used. The Electron
+  build must match the app's Electron version, and the Linux Electron must match
+  your machine's architecture.
+- macOS-only features are off: native window effects, the notifications native
+  module, Touch ID / Windows Hello, and other system integrations. The app
+  reports this itself.
+- Auto-update is not useful: the update feed serves macOS and Windows
+  installers. Keep the version pinned or update `app.asar` by hand.
+- The app has no Linux build and no Linux installer URL. This setup is not
+  supported by Wabi.
+- Disk use: about 350 MB (Electron + `app.asar`).
+- `safeStorage` on Linux uses the OS keyring when available. If no keyring is
+  running, the app reports secure storage as unavailable.

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Wabi
+Comment=Wabi desktop client
+Exec=wabi %u
+Icon=wabi
+Type=Application
+Terminal=false
+Categories=Utility;
+MimeType=x-scheme-handler/ai.wabi.app;
+StartupNotify=true

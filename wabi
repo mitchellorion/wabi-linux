@@ -1,0 +1,3 @@
+#!/bin/sh
+# Launcher for the Wabi desktop client installed in ~/.local/opt/wabi
+exec "$HOME/.local/opt/wabi/electron" --no-sandbox "$HOME/.local/opt/wabi/resources/app.asar" "$@"
