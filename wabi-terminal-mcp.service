@@ -1,0 +1,10 @@
+[Unit]
+Description=Wabi terminal MCP server (local shell tool)
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/opt/wabi/wabi-terminal-mcp.py --port 8765
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

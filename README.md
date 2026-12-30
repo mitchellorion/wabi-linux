@@ -165,6 +165,43 @@ What works and what does not:
 - Wabi updates can replace `app.asar`; run `patch-wallet.sh` again after an
   update.
 
+## Terminal and MCP servers on Linux (optional)
+
+On a Mac, Wabi can use MCP servers that run on the computer itself. The app
+turns that off on Linux with one platform check. `patch-mcp.sh` removes the
+check, then installs a small terminal MCP server and a user service for it.
+
+```
+sh patch-mcp.sh
+```
+
+Quit Wabi first. This needs `npx` (Node.js) and `python3`, as with the wallet
+patch, and uses `systemd --user` for the service. It keeps the wallet patch
+and the original `app.asar.orig` backup. The service starts at login and runs
+`wabi-terminal-mcp.py` on `127.0.0.1:8765`.
+
+After you start Wabi again, add the server once:
+
+```
+Settings -> Connectors -> Add MCP server -> http://127.0.0.1:8765/mcp
+```
+
+It shows as "Local" with the tool `run_command`, and connects on each start.
+
+The tool runs `bash -c` as your desktop user, in your home folder by default.
+It takes `command`, `cwd`, and `timeout_seconds` (default 60, max 300), caps
+the output, and returns the exit code, stdout, and stderr. The server listens
+on loopback only and has no password, so any program running as your user can
+call it. Wabi marks the tool as destructive and normally asks before it runs
+a command; that prompt is the only guard. Treat it like giving Wabi a
+terminal on this computer.
+
+To undo: quit Wabi, copy `~/.local/opt/wabi/resources/app.asar.orig` back to
+`app.asar`, run `systemctl --user disable --now wabi-terminal-mcp`, and remove
+the "Local" server in Wabi. The same limits apply as the wallet patch: a
+fresh `install.sh` run removes the patch, and you must run it again after an
+app update.
+
 ## Notes and limits
 
 - The DMG architecture does not matter; only `app.asar` is used. The Electron
