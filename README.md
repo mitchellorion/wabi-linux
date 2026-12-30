@@ -168,8 +168,10 @@ What works and what does not:
 ## Terminal and MCP servers on Linux (optional)
 
 On a Mac, Wabi can use MCP servers that run on the computer itself. The app
-turns that off on Linux with one platform check. `patch-mcp.sh` removes the
-check, then installs a small terminal MCP server and a user service for it.
+turns that off on Linux with two checks: one in the main process hides local
+MCP servers, and one in the page hides the device ID that tells Wabi about
+them. `patch-mcp.sh` removes both checks, then installs a small terminal MCP
+server and a user service for it.
 
 ```
 sh patch-mcp.sh
@@ -192,9 +194,10 @@ The tool runs `bash -c` as your desktop user, in your home folder by default.
 It takes `command`, `cwd`, and `timeout_seconds` (default 60, max 300), caps
 the output, and returns the exit code, stdout, and stderr. The server listens
 on loopback only and has no password, so any program running as your user can
-call it. Wabi marks the tool as destructive and normally asks before it runs
-a command; that prompt is the only guard. Treat it like giving Wabi a
-terminal on this computer.
+call it. Wabi marks the tool as destructive and shows a "Run command" button
+to approve each call; that prompt is the only guard. Treat it like giving
+Wabi a terminal on this computer. On start, Wabi connects to the server and
+reports its tool to your Wabi account, so the chat can use it.
 
 To undo: quit Wabi, copy `~/.local/opt/wabi/resources/app.asar.orig` back to
 `app.asar`, run `systemctl --user disable --now wabi-terminal-mcp`, and remove

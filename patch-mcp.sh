@@ -47,6 +47,28 @@ p.write_text(text.replace(old, new, 1))
 PY
 fi
 
+info "Patching the page code"
+python3 - "$TMP/app/out/renderer/assets" <<'PY'
+import sys
+from pathlib import Path
+
+base = Path(sys.argv[1])
+old = "deviceId:i.platform===`darwin`?i.deviceId:void 0"
+new = "deviceId:i.deviceId"
+marker = "canImportChrome:i.platform===`darwin`,deviceId:i.deviceId,"
+changed = False
+already = False
+for p in base.glob("*.js"):
+    text = p.read_text(errors="ignore")
+    if old in text:
+        p.write_text(text.replace(old, new))
+        changed = True
+    elif marker in text:
+        already = True
+if not changed and not already:
+    raise SystemExit("could not find the page's desktop device id check")
+PY
+
 info "Packing app.asar"
 npx --yes asar pack "$TMP/app" "$TMP/app.asar" >/dev/null || die "could not pack app.asar"
 
