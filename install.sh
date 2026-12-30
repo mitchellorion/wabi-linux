@@ -94,11 +94,14 @@ rm -rf "$OPT_DIR"
 mv "$TMP/electron" "$OPT_DIR"
 cp "$TMP/app.asar" "$OPT_DIR/resources/app.asar"
 cp "$TMP/icon.icns" "$ICON_DIR/wabi.icns"
+if [ -f "$SCRIPT_DIR/assets/wabi.png" ]; then
+	cp "$SCRIPT_DIR/assets/wabi.png" "$ICON_DIR/wabi.png"
+fi
 
 # 6. Install the launcher and the desktop entry with this install path baked in.
 install -m 755 "$SCRIPT_DIR/wabi" "$BIN_DIR/wabi"
 sed -e "s|^Exec=.*|Exec=$BIN_DIR/wabi %u|" \
-    -e "s|^Icon=.*|Icon=$ICON_DIR/wabi.icns|" \
+    -e "s|^Icon=.*|Icon=$ICON_DIR/wabi.png|" \
     "$SCRIPT_DIR/wabi.desktop" > "$APP_DIR/$DESKTOP_ID"
 
 # 7. Register the ai.wabi.app:// handler so sign-in callbacks reach the app.

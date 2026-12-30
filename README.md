@@ -1,4 +1,12 @@
+<p align="center">
+  <img src="assets/logo.png" alt="Wabi logo" width="160">
+</p>
+
 # Wabi on Linux
+
+Run the [Wabi](https://wabi.ai) desktop app on Linux. The app icon is in
+[`assets/wabi.png`](assets/wabi.png) (the macOS `.icns` form is
+[`assets/wabi.icns`](assets/wabi.icns)).
 
 > If this seems like too much work you can download [Freebuff](https://freebuff.com/?ref=ref-4cb1fdf8-7c7d-4227-8b35-01abd591e7d5&via=rewards_link) using my referral link and ask him to install it for you, FOR FREE.
 
@@ -101,8 +109,10 @@ no root. Quit Wabi before you run it. To use an already downloaded DMG, set
    MimeType=x-scheme-handler/ai.wabi.app;
    ```
 
-   Adjust `Exec` if `wabi` is not in `PATH` (use the full path). Put an icon at
-   `~/.local/share/icons/wabi.icns` (extract from the DMG) or change `Icon=`.
+   Adjust `Exec` if `wabi` is not in `PATH` (use the full path). Put the icon
+   from this repo at `~/.local/share/icons/wabi.png`
+   (`cp assets/wabi.png ~/.local/share/icons/wabi.png`) and set `Icon=wabi.png`,
+   or use `assets/wabi.icns` at `~/.local/share/icons/wabi.icns`.
 
 8. Register the scheme handler and refresh the desktop database:
 
