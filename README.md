@@ -132,6 +132,39 @@ no root. Quit Wabi before you run it. To use an already downloaded DMG, set
    `Dropped a link Wabi does not open` only for unknown hosts; a valid host is
    passed to the renderer.
 
+## Wallet on Linux (optional)
+
+The app turns the wallet capability off on Linux because it expects native
+passkeys (macOS or Windows Hello). `patch-wallet.sh` changes `app.asar` so the
+capability is granted and adds a small JavaScript stand-in for the wallet
+bridge. It also installs `wabi-wallet-linux.py`, a helper that reads saved
+logins from Chromium (also Chrome, Brave, Edge) and decrypts them with the
+login keyring.
+
+```
+sh patch-wallet.sh
+```
+
+Quit Wabi first. The script needs `node`/`npx` (it uses `asar` to unpack and
+pack `app.asar`), `python3`, and the helper needs the `cryptography` Python
+package and `libsecret` (both normally present with GNOME Keyring). It keeps
+a copy of the original app file at `~/.local/opt/wabi/resources/app.asar.orig`.
+Copy that file back over `app.asar` to undo the patch. A fresh `install.sh`
+run also removes the patch.
+
+What works and what does not:
+
+- The wallet opens and `unlock` returns unlocked at once. There is no
+  fingerprint or system prompt.
+- "Import from Chrome" imports saved logins from Chromium-based browsers on
+  this machine, including usernames and passwords.
+- Passkeys are not supported: register and sign-in with a passkey return
+  `unavailable`.
+- Revealed passwords go to the normal clipboard and are cleared after 60
+  seconds.
+- Wabi updates can replace `app.asar`; run `patch-wallet.sh` again after an
+  update.
+
 ## Notes and limits
 
 - The DMG architecture does not matter; only `app.asar` is used. The Electron
