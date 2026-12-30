@@ -28,6 +28,23 @@ x86_64, X11 / XFCE. It has not been tested on Wayland or other distros.
 
 ## Install
 
+### Automated
+
+```
+git clone https://github.com/mitchellorion/wabi-linux
+cd wabi-linux
+sh install.sh
+```
+
+`install.sh` checks the tools, downloads the Wabi DMG, reads the Electron
+version from it, downloads the matching Linux Electron, installs everything
+under `~/.local/opt/wabi` and registers the `ai.wabi.app://` handler. It needs
+no root. Quit Wabi before you run it. To use an already downloaded DMG, set
+`WABI_DMG=/path/to/Wabi-mac-arm64.dmg`. To skip version detection, set
+`ELECTRON_VERSION=45.8.2`.
+
+### Manual
+
 1. Download the macOS build (either arch works; only `app.asar` is used):
 
    ```
