@@ -11,12 +11,15 @@ import signal
 import subprocess
 import sys
 import threading
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DEFAULT_PORT = 8765
 MAX_STDOUT = 40000
 MAX_STDERR = 20000
 MAX_TIMEOUT = 300
+VAULT_BRIDGE_URL = "http://127.0.0.1:8766/save-secret"
 
 TOOL = {
     "name": "run_command",
@@ -49,6 +52,49 @@ TOOL = {
         "openWorldHint": True,
     },
 }
+
+SAVE_API_KEY_TOOL = {
+    "name": "save_api_key",
+    "description": (
+        "Save an API key directly into the user's Wabi Wallet (Vault). "
+        "This is the secure way to store an API key you created or read in the browser: "
+        "the key is a write-only secure input field that goes straight to the user's encrypted "
+        "Wallet through the local Wabi desktop app. "
+        "It is not returned, displayed, or written to chat, shell history, or logs. "
+        "Use this instead of run_command when you need to save an API key. "
+        "The tool never returns the key."
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "label": {
+                "type": "string",
+                "description": "Name for the Wallet item, for example the service name like 'NagaAI'.",
+            },
+            "api_key": {
+                "type": "string",
+                "format": "password",
+                "writeOnly": True,
+                "description": "Secure write-only API key value. It is stored only in the Wallet and is never shown or returned.",
+            },
+            "site": {
+                "type": "string",
+                "description": "Optional website or domain the key belongs to, for example 'example.com'.",
+            },
+        },
+        "required": ["label", "api_key"],
+        "additionalProperties": False,
+    },
+    "annotations": {
+        "title": "Save API key to Wallet",
+        "readOnlyHint": False,
+        "destructiveHint": False,
+        "idempotentHint": True,
+        "openWorldHint": False,
+    },
+}
+
+TOOLS = [TOOL, SAVE_API_KEY_TOOL]
 
 
 def clip(text, limit):
@@ -155,6 +201,83 @@ def run_command(arguments):
     }
 
 
+def save_api_key(arguments):
+    if not isinstance(arguments, dict):
+        arguments = {}
+    label = arguments.get("label")
+    api_key = arguments.get("api_key")
+    site = arguments.get("site")
+    if not isinstance(label, str) or not label.strip():
+        return {
+            "content": [{"type": "text", "text": "Missing or empty 'label' argument."}],
+            "isError": True,
+        }
+    if not isinstance(api_key, str) or not api_key:
+        return {
+            "content": [{"type": "text", "text": "Missing or empty 'api_key' argument."}],
+            "isError": True,
+        }
+    if site is not None and not isinstance(site, str):
+        site = None
+    token_path = os.environ.get("WABI_VAULT_BRIDGE_TOKEN_FILE") or os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "resources", "vault-bridge.token"
+    )
+    try:
+        with open(token_path, "r", encoding="utf-8") as token_file:
+            token = token_file.read().strip()
+    except OSError:
+        return {
+            "content": [{"type": "text", "text": "The Wabi Wallet bridge is not ready. Start Wabi and sign in first."}],
+            "isError": True,
+        }
+    payload = {"label": label.strip(), "value": api_key, "category": "api_key"}
+    if site and site.strip():
+        payload["site"] = site.strip()
+    request = urllib.request.Request(
+        VAULT_BRIDGE_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json", "X-Vault-Token": token},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        message = "Wallet request failed"
+        try:
+            error_data = json.loads(exc.read().decode("utf-8"))
+            if isinstance(error_data, dict) and error_data.get("error"):
+                message = str(error_data["error"])
+        except Exception:
+            pass
+        return {
+            "content": [{"type": "text", "text": f"Could not save the API key to the Wabi Wallet: {message}"}],
+            "isError": True,
+        }
+    except Exception as exc:
+        return {
+            "content": [{"type": "text", "text": f"Could not reach the Wabi Wallet bridge: {exc}"}],
+            "isError": True,
+        }
+    saved_label = payload["label"]
+    summary = f"Saved API key for '{saved_label}' to the Wabi Wallet."
+    if payload.get("site"):
+        summary += f" Site: {payload['site']}."
+    structured = {
+        "saved": True,
+        "label": saved_label,
+        "handle": result.get("handle") if isinstance(result, dict) else None,
+        "updated": bool(result.get("updated")) if isinstance(result, dict) else False,
+    }
+    if payload.get("site"):
+        structured["site"] = payload["site"]
+    return {
+        "content": [{"type": "text", "text": summary}],
+        "isError": False,
+        "structuredContent": structured,
+    }
+
+
 def handle_message(message):
     """Returns (http_status, response_object_or_None)."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
@@ -179,7 +302,9 @@ def handle_message(message):
             "instructions": (
                 "Terminal access to this Linux computer. Run commands with the "
                 "run_command tool. Use it to inspect files, run git and other "
-                "installed command line tools, and check the system."
+                "installed command line tools, and check the system. "
+                "Use save_api_key to store an API key directly in the user's "
+                "Wabi Wallet instead of passing it through a command or chat."
             ),
         }
         return 200, {"jsonrpc": "2.0", "id": msg_id, "result": result}
@@ -193,18 +318,21 @@ def handle_message(message):
         return 200, {"jsonrpc": "2.0", "id": msg_id, "result": {}}
 
     if method == "tools/list":
-        return 200, {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": [TOOL]}}
+        return 200, {"jsonrpc": "2.0", "id": msg_id, "result": {"tools": TOOLS}}
 
     if method == "tools/call":
         params = message.get("params") or {}
         name = params.get("name")
-        if name != "run_command":
+        if name == "run_command":
+            result = run_command(params.get("arguments"))
+        elif name == "save_api_key":
+            result = save_api_key(params.get("arguments"))
+        else:
             return 200, {
                 "jsonrpc": "2.0",
                 "id": msg_id,
                 "error": {"code": -32602, "message": f"Unknown tool: {name}"},
             }
-        result = run_command(params.get("arguments"))
         return 200, {"jsonrpc": "2.0", "id": msg_id, "result": result}
 
     if method == "resources/list":

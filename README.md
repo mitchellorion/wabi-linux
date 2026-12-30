@@ -170,8 +170,9 @@ What works and what does not:
 On a Mac, Wabi can use MCP servers that run on the computer itself. The app
 turns that off on Linux with two checks: one in the main process hides local
 MCP servers, and one in the page hides the device ID that tells Wabi about
-them. `patch-mcp.sh` removes both checks, then installs a small terminal MCP
-server and a user service for it.
+them. `patch-mcp.sh` removes both checks, adds a local wallet bridge for
+saving API keys, then installs a small terminal MCP server and a user service
+for it.
 
 ```
 sh patch-mcp.sh
@@ -188,16 +189,30 @@ After you start Wabi again, add the server once:
 Settings -> Connectors -> Add MCP server -> http://127.0.0.1:8765/mcp
 ```
 
-It shows as "Local" with the tool `run_command`, and connects on each start.
+It shows as "Local" with the tools `run_command` and `save_api_key`, and
+connects on each start.
 
-The tool runs `bash -c` as your desktop user, in your home folder by default.
-It takes `command`, `cwd`, and `timeout_seconds` (default 60, max 300), caps
-the output, and returns the exit code, stdout, and stderr. The server listens
-on loopback only and has no password, so any program running as your user can
-call it. Wabi marks the tool as destructive and shows a "Run command" button
-to approve each call; that prompt is the only guard. Treat it like giving
-Wabi a terminal on this computer. On start, Wabi connects to the server and
-reports its tool to your Wabi account, so the chat can use it.
+`run_command` runs `bash -c` as your desktop user, in your home folder by
+default. It takes `command`, `cwd`, and `timeout_seconds` (default 60, max
+300), caps the output, and returns the exit code, stdout, and stderr. The
+server listens on loopback only and has no password, so any program running
+as your user can call it. Wabi marks the tool as destructive and shows a
+"Run command" button to approve each call; that prompt is the only guard.
+Treat it like giving Wabi a terminal on this computer. On start, Wabi connects
+to the server and reports its tools to your Wabi account, so the chat can use
+them.
+
+`save_api_key` saves an API key from Wabi into the Wallet without putting the
+key in the chat or a shell command. It takes `label`, `api_key`, and optional
+`site`. The `api_key` property is marked `writeOnly` in the tool schema, so
+Wabi shows it as `[write-only]` in the tool call and asks you to approve with
+"Save it to Wallet". The key goes from Wabi to the local Wabi app over a
+loopback bridge (`127.0.0.1:8766`) and then to the Wallet API; the tool
+returns only success or failure, never the key. If a Wallet item with the
+same label and API key category already exists, it is updated instead of
+creating a duplicate. The bridge uses a random token that Wabi writes to
+`~/.local/opt/wabi/resources/vault-bridge.token` (mode 600) at startup, and it
+can only add or update API keys, not read them.
 
 To undo: quit Wabi, copy `~/.local/opt/wabi/resources/app.asar.orig` back to
 `app.asar`, run `systemctl --user disable --now wabi-terminal-mcp`, and remove
